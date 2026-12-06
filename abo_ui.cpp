@@ -1,7 +1,7 @@
 // ABO DMAGH v0.2 - HUD edition (C++ only)
 // raylib HUD  +  whisper.cpp (ears)  +  Ollama (brain)  +  Piper (mouth, played through ALSA)
 //
-// Controls:  SPACE = start talking / stop talking     ESC = quit
+// Controls:  SPACE = start talking / stop talking   T (or 1/2/3) = color theme   ESC = quit
 //
 // Build (from the project folder):
 //   g++ -O2 -std=c++17 abo_ui.cpp -o abo_ui \
@@ -521,13 +521,29 @@ static void read_ram(float& used_gb, float& total_gb) {
 }
 
 // ===================== drawing helpers =====================
+// ===================== color themes (press T, or 1 / 2 / 3) =====================
+struct Theme {
+    const char* name;
+    Color idle, listen, think, speak, boot, user;
+};
+static const Theme THEMES[3] = {
+    {"BLUE",  {0, 229, 255, 255}, {0, 255, 170, 255},  {255, 176, 0, 255},  {80, 200, 255, 255},
+              {255, 120, 60, 255}, {0, 255, 170, 255}},
+    {"GREEN", {0, 255, 120, 255}, {190, 255, 60, 255}, {255, 176, 0, 255},  {120, 255, 190, 255},
+              {255, 120, 60, 255}, {60, 255, 60, 255}},
+    {"RED",   {255, 40, 60, 255}, {255, 140, 40, 255}, {255, 210, 60, 255}, {255, 110, 120, 255},
+              {255, 150, 60, 255}, {255, 60, 140, 255}},
+};
+static int g_theme = 0;   // only the UI thread uses this
+
 static Color state_color(int s) {
+    const Theme& th = THEMES[g_theme];
     switch (s) {
-        case ST_LISTEN: return Color{0, 255, 170, 255};
-        case ST_THINK:  return Color{255, 176, 0, 255};
-        case ST_SPEAK:  return Color{80, 200, 255, 255};
-        case ST_BOOT:   return Color{255, 120, 60, 255};
-        default:        return Color{0, 229, 255, 255};
+        case ST_LISTEN: return th.listen;
+        case ST_THINK:  return th.think;
+        case ST_SPEAK:  return th.speak;
+        case ST_BOOT:   return th.boot;
+        default:        return th.idle;
     }
 }
 
@@ -644,6 +660,11 @@ int main() {
             else if (s == ST_LISTEN) g.want_listen = false;
         }
 
+        if (IsKeyPressed(KEY_T))     g_theme = (g_theme + 1) % 3;
+        if (IsKeyPressed(KEY_ONE))   g_theme = 0;
+        if (IsKeyPressed(KEY_TWO))   g_theme = 1;
+        if (IsKeyPressed(KEY_THREE)) g_theme = 2;
+
         // ----- update -----
         int state = g.state;
         float k = std::min(1.f, dt * 14.f);
@@ -733,6 +754,7 @@ int main() {
         DrawText("Brain  qwen3 1.7b", lx + 14, yy + 46, 14, Fade(col, 0.8f));
         DrawText("Voice  piper alan", lx + 14, yy + 66, 14, Fade(col, 0.8f));
         DrawText("MODE   offline / C++", lx + 14, yy + 92, 14, Fade(col, 0.8f));
+        DrawText(TextFormat("THEME  %s  (press T)", THEMES[g_theme].name), lx + 14, yy + 112, 14, Fade(col, 0.8f));
 
         // ----- right panel: conversation -----
         int rx = W - RIGHT_W - PAD, ry = TOP, rh = H - TOP - PAD;
@@ -743,7 +765,7 @@ int main() {
             bool user = msgs[m].first;
             std::string text = std::string(user ? "YOU: " : "ABO: ") + msgs[m].second;
             std::vector<std::string> lines = wrap(text, 16, maxw);
-            Color mc = user ? Color{0, 255, 170, 255} : col;
+            Color mc = user ? THEMES[g_theme].user : col;
             for (int l = (int)lines.size() - 1; l >= 0 && y > ry + 40; l--) {
                 y -= lineH;
                 DrawText(lines[l].c_str(), rx + 14, y, 16, mc);
