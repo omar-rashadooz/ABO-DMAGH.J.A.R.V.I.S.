@@ -1,0 +1,7 @@
+whisper.cpp/
+piper/
+voices/
+*.tar.gz
+*.wav
+/abo
+/abo_ui
